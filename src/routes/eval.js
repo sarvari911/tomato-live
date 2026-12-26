@@ -1,0 +1,61 @@
+const express = require('express');
+const { v4: uuidv4 } = require('uuid');
+const { User } = require('../models/user');
+const { Rider } = require('../models/rider');
+const { authenticate } = require('../middleware/auth');
+const db = require('../config/db');
+
+const router = express.Router();
+
+// POST /api/eval/actors - Test hook for creating test actors
+router.post('/actors', authenticate, (req, res) => {
+  if (process.env.ENABLE_EVAL !== 'true') {
+    return res.status(403).json({ error: 'Forbidden', message: 'Eval mode not enabled' });
+  }
+
+  const { riders: nRiders, restaurants: nRestaurants, customers: nCustomers, near, rider_capacity } = req.body;
+
+  if (!nRiders || !nRestaurants || !nCustomers || !near) {
+    return res.status(400).json({ error: 'Validation failed', message: 'Missing required fields' });
+  }
+
+  const { lat, lng } = near;
+  const capacity = rider_capacity || 2;
+
+  const createdRiders = [];
+  const createdRestaurants = [];
+  const createdCustomers = [];
+
+  // Create riders
+  for (let i = 0; i < nRiders; i++) {
+    const id = `rider_${uuidv4().substring(0, 8)}`;
+    const email = `rider${i}@test.com`;
+    const user = User.create({ id, email, password: 'password', role: 'rider' });
+    const rider = Rider.create({ id, userId: id, capacity });
+    // Place rider near the given location
+    const offsetLat = lat + (Math.random() - 0.5) * 0.05;
+    const offsetLng = lng + (Math.random() - 0.5) * 0.05;
+    require('../services/location').updateRiderLocation(id, offsetLat, offsetLng);
+    createdRiders.push({ id, token: `rider_token_${id}`, capacity: rider.capacity });
+  }
+
+  // Create restaurants
+  for (let i = 0; i < nRestaurants; i++) {
+    const id = `rest_${uuidv4().substring(0, 8)}`;
+    const email = `rest${i}@test.com`;
+    const user = User.create({ id, email, password: 'password', role: 'restaurant' });
+    createdRestaurants.push({ id, token: `rest_token_${id}` });
+  }
+
+  // Create customers
+  for (let i = 0; i < nCustomers; i++) {
+    const id = `cust_${uuidv4().substring(0, 8)}`;
+    const email = `cust${i}@test.com`;
+    const user = User.create({ id, email, password: 'password', role: 'customer' });
+    createdCustomers.push({ id, token: `cust_token_${id}` });
+  }
+
+  return res.json({ riders: createdRiders, restaurants: createdRestaurants, customers: createdCustomers });
+});
+
+module.exports = router;
