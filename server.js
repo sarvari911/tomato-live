@@ -26,17 +26,47 @@ const PORT = process.env.PORT || 3000;
 app.set('trust proxy', 1);
 
 // Middleware
-app.use(helmet());
-app.use(cors({ origin: process.env.CORS_ORIGIN || '*' }));
-app.use(express.json({ limit: '10mb' }));
+app.use(helmet({
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'self'"],
+      scriptSrc: ["'self'"],
+      styleSrc: ["'self'"],
+      imgSrc: ["'self'", 'data:'],
+      connectSrc: ["'self'"],
+      fontSrc: ["'self'"],
+      objectSrc: ["'none'"],
+      mediaSrc: ["'self'"],
+      frameSrc: ["'none'"],
+    },
+  },
+  crossOriginEmbedderPolicy: true,
+}));
+app.use(cors({
+  origin: process.env.CORS_ORIGIN || 'http://localhost:3000',
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key', 'X-Signature'],
+}));
+app.use(express.json({ limit: '1mb' }));
 
 // Rate limiting
 const limiter = rateLimit({
-  windowMs: 60 * 1000,
-  max: 1000,
+  windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS || '60000', 10),
+  max: parseInt(process.env.RATE_LIMIT_MAX || '1000', 10),
   message: { error: 'Too Many Requests', message: 'Rate limit exceeded' },
+  standardHeaders: true,
+  legacyHeaders: false,
 });
 app.use(limiter);
+
+// Request timeout
+app.use((req, res, next) => {
+  res.setTimeout(30000, () => {
+    res.status(408).json({ error: 'Request Timeout', message: 'Request took too long to process' });
+  });
+  next();
+});
 
 // Swagger/OpenAPI docs
 const swaggerOptions = {
@@ -47,7 +77,7 @@ const swaggerOptions = {
       version: '1.0.0',
       description: 'Order dispatch and live tracking backend',
     },
-    servers: [{ url: `http://localhost:${PORT}`, description: 'Development server' }],
+    servers: [{ url: 'http://localhost:' + PORT, description: 'Development server' }],
     components: {
       securitySchemes: {
         bearerAuth: {
@@ -81,7 +111,12 @@ app.use('/api/eval', evalRoutes);
 // Error handler
 app.use((err, req, res, next) => {
   console.error(err);
-  res.status(500).json({ error: 'Internal Server Error', message: err.message });
+  const isProduction = process.env.NODE_ENV === 'production';
+  res.status(err.status || 500).json({
+    error: isProduction ? 'Internal Server Error' : err.message,
+    message: isProduction ? 'An unexpected error occurred' : err.message,
+    ...(!isProduction && { stack: err.stack }),
+  });
 });
 
 // 404
@@ -90,13 +125,19 @@ app.use((req, res) => {
 });
 
 if (require.main === module) {
+  // Security warning for default JWT secret in production
+  if (process.env.NODE_ENV === 'production' && process.env.JWT_SECRET === 'your-super-secret-jwt-key-change-in-production') {
+    console.error('SECURITY WARNING: Using default JWT_SECRET in production! Change it immediately.');
+    process.exit(1);
+  }
+
   initDb().then(() => {
     initTables();
     startDispatchWorker(1000);
 
     app.listen(PORT, () => {
-      console.log(`Tomato Live server running on port ${PORT}`);
-      console.log(`API docs available at http://localhost:${PORT}/docs`);
+      console.log('Tomato Live server running on port ' + PORT);
+      console.log('API docs available at http://localhost:' + PORT + '/docs');
     });
   }).catch(err => {
     console.error('Failed to initialize database:', err);
