@@ -156,3 +156,44 @@ npm start
 ## License
 
 MIT
+
+---
+
+## Test Logins
+
+After seeding the database (via `POST /api/eval/actors` or manual creation), use these credentials:
+
+| Role | Email | Password |
+|------|-------|----------|
+| Customer | customer@test.com | password |
+| Restaurant | restaurant@test.com | password |
+| Rider | rider@test.com | password |
+| Admin | admin@test.com | password |
+
+Create an admin user manually:
+```bash
+node -e "const {User} = require('./src/models/user'); User.create({ email: 'admin@test.com', password: 'password', role: 'admin' });"
+```
+
+## Feature Status
+
+| Requirement | Status | Details |
+|-------------|--------|---------|
+| M1: Auth & Roles | ✅ | JWT auth, 4 roles, Zod validation, consistent error format |
+| M2: Order State Machine | ✅ | PLACED→ACCEPTED→READY→PICKED_UP→DELIVERED, idempotent creation |
+| M3: Rider Locations | ✅ | Geohash spatial index, 60s offline detection |
+| M4: Dispatch Concurrency | ✅ | BEGIN IMMEDIATE transactions, atomic capacity checks |
+| M5: Live Tracking | ✅ | SSE at /api/orders/:id/track, ETA updates |
+| M6: Payment Webhook | ✅ | HMAC-SHA256 verification, replay protection, idempotent |
+| M7: AI Support | ✅ | Grounded answers, delay classification |
+| G1: Integration Tests | ⚠️ | Test script exists; needs jest integration tests |
+| G2: Simulator | ✅ | `node simulator.js` creates 200 orders, 100 riders |
+| Bonus: Rate Limiting | ✅ | 1000 req/min general, 10 req/min auth |
+
+## AI Usage Log
+
+| Date | Feature | Tool Used | Notes |
+|------|---------|-----------|-------|
+| 2026-12-26 | Full backend implementation | Cline (plan + act modes) | Built complete order dispatch, tracking, payment, and AI support system |
+| 2026-12-26 | Security fixes | Cline | CORS restriction, CSP headers, rate limiting, error handling, request timeout |
+| 2026-12-26 | Documentation | Cline | README.md and ARCHITECTURE.md |
