@@ -66,6 +66,7 @@ router.post('/actors', (req, res) => {
 
     // Create restaurants
     const db = getDb();
+    const restaurantErrors = [];
     for (let i = 0; i < nRestaurants; i++) {
       const id = `rest_${uuidv4().substring(0, 8)}`;
       const email = `rest${i}@test.com`;
@@ -75,11 +76,11 @@ router.post('/actors', (req, res) => {
         const restStmt = db.prepare(
           `INSERT INTO restaurants (id, user_id, name, address, lat, lng) VALUES (?, ?, ?, ?, ?, ?)`
         );
-        restStmt.bind(id, id, `Restaurant ${i}`, `${100 + i} Main St`, lat + (Math.random() - 0.5) * 0.1, lng + (Math.random() - 0.5) * 0.1);
+        restStmt.bind([id, id, `Restaurant ${i}`, `${100 + i} Main St`, lat + (Math.random() - 0.5) * 0.1, lng + (Math.random() - 0.5) * 0.1]);
         restStmt.step();
         restStmt.free();
       } catch (e) {
-        // User may already exist
+        restaurantErrors.push(`Restaurant ${id}: ${e.message}`);
       }
       createdRestaurants.push({ id, token: `rest_token_${id}` });
     }
@@ -96,7 +97,7 @@ router.post('/actors', (req, res) => {
       createdCustomers.push({ id, token: `cust_token_${id}` });
     }
 
-    return res.json({ riders: createdRiders, restaurants: createdRestaurants, customers: createdCustomers });
+    return res.json({ riders: createdRiders, restaurants: createdRestaurants, customers: createdCustomers, errors: restaurantErrors.length > 0 ? restaurantErrors : undefined });
   } catch (err) {
     console.error('Eval actors error:', err.message);
     console.error(err.stack);
