@@ -75,14 +75,7 @@ router.post('/actors', (req, res) => {
         const restStmt = db.prepare(
           `INSERT INTO restaurants (id, user_id, name, address, lat, lng) VALUES (?, ?, ?, ?, ?, ?)`
         );
-        restStmt.bind(
-          id,
-          id,
-          `Restaurant ${i}`,
-          `${100 + i} Main St`,
-          lat + (Math.random() - 0.5) * 0.1,
-          lng + (Math.random() - 0.5) * 0.1
-        );
+        restStmt.bind([id, id, `Restaurant ${i}`, `${100 + i} Main St`, lat + (Math.random() - 0.5) * 0.1, lng + (Math.random() - 0.5) * 0.1]);
         restStmt.step();
         restStmt.free();
       } catch (e) {
