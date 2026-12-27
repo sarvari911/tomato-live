@@ -12,41 +12,46 @@ const router = express.Router();
 
 // POST /api/orders - Create order (idempotent)
 router.post('/', authenticate, requireRole('customer'), validate(orderCreateSchema), (req, res) => {
-  const idempotencyKey = req.headers['idempotency-key'];
-  if (!idempotencyKey) {
-    return res.status(400).json({ error: 'Validation failed', message: 'Idempotency-Key header is required' });
+  try {
+    const idempotencyKey = req.headers['idempotency-key'];
+    if (!idempotencyKey) {
+      return res.status(400).json({ error: 'Validation failed', message: 'Idempotency-Key header is required' });
+    }
+
+    // Check idempotency
+    const existing = Order.findByIdempotencyKey(idempotencyKey);
+    if (existing) {
+      return res.status(200).json({ order: existing });
+    }
+
+    const id = `ord_${uuidv4().replace(/-/g, '').substring(0, 16)}`;
+    const orderData = {
+      id,
+      customerId: req.user.id,
+      restaurantId: req.body.restaurant_id,
+      total: req.body.total,
+      pickupLat: req.body.pickup_lat,
+      pickupLng: req.body.pickup_lng,
+      dropoffLat: req.body.dropoff_lat,
+      dropoffLng: req.body.dropoff_lng,
+      idempotencyKey,
+    };
+
+    const order = Order.create(orderData);
+
+    // If payment already paid (webhook arrived first), accept the order
+    if (order.payment_status === 'paid') {
+      Order.transition(id, 'ACCEPTED');
+    }
+
+    // Trigger dispatch asynchronously (not in HTTP request)
+    setImmediate(() => processReadyOrders());
+
+    return res.status(201).json({ order });
+  } catch (err) {
+    console.error('Create order error:', err.message);
+    return res.status(500).json({ error: 'Internal Server Error', message: err.message });
   }
-
-  // Check idempotency
-  const existing = Order.findByIdempotencyKey(idempotencyKey);
-  if (existing) {
-    return res.status(200).json({ order: existing });
-  }
-
-  const id = `ord_${uuidv4().replace(/-/g, '').substring(0, 16)}`;
-  const orderData = {
-    id,
-    customerId: req.user.id,
-    restaurantId: req.body.restaurant_id,
-    total: req.body.total,
-    pickupLat: req.body.pickup_lat,
-    pickupLng: req.body.pickup_lng,
-    dropoffLat: req.body.dropoff_lat,
-    dropoffLng: req.body.dropoff_lng,
-    idempotencyKey,
-  };
-
-  const order = Order.create(orderData);
-
-  // If payment already paid (webhook arrived first), accept the order
-  if (order.payment_status === 'paid') {
-    Order.transition(id, 'ACCEPTED');
-  }
-
-  // Trigger dispatch asynchronously (not in HTTP request)
-  setImmediate(() => processReadyOrders());
-
-  return res.status(201).json({ order });
 });
 
 // POST /api/orders/:id/status - Update order status
