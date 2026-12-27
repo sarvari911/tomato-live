@@ -6,10 +6,12 @@ class Rider {
     const db = getDb();
     const { id, userId, capacity } = riderData;
 
-    db.run(
-      `INSERT INTO riders (id, user_id, capacity, current_load, status) VALUES (?, ?, ?, 0, 'offline')`,
-      id, userId, capacity
+    const stmt = db.prepare(
+      `INSERT INTO riders (id, user_id, capacity, current_load, status) VALUES (?, ?, ?, 0, 'offline')`
     );
+    stmt.bind([id, userId, capacity]);
+    stmt.step();
+    stmt.free();
 
     return Rider.findById(id);
   }

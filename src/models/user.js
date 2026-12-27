@@ -8,10 +8,12 @@ class User {
     const { id = uuidv4(), email, password, role } = userData;
     const passwordHash = bcrypt.hashSync(password, 10);
 
-    db.run(
-      `INSERT INTO users (id, email, password_hash, role) VALUES (?, ?, ?, ?)`,
-      id, email, passwordHash, role
+    const stmt = db.prepare(
+      `INSERT INTO users (id, email, password_hash, role) VALUES (?, ?, ?, ?)`
     );
+    stmt.bind([id, email, passwordHash, role]);
+    stmt.step();
+    stmt.free();
 
     return User.findById(id);
   }
