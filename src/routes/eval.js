@@ -29,27 +29,37 @@ router.post('/actors', (req, res) => {
     // Create riders
     for (let i = 0; i < nRiders; i++) {
       const email = `rider${i}@test.com`;
-      let user;
+      let id;
       try {
-        user = User.create({ id: `rider_${uuidv4().substring(0, 8)}`, email, password: 'password', role: 'rider' });
+        const user = User.create({ id: `rider_${uuidv4().substring(0, 8)}`, email, password: 'password', role: 'rider' });
+        id = user.id;
       } catch (e) {
         // User may already exist - find by email
-        user = User.findByEmail(email);
-        if (!user) throw e;
+        const existing = User.findByEmail(email);
+        if (!existing) {
+          // Skip this rider if we can't create or find the user
+          continue;
+        }
+        id = existing.id;
       }
-      const id = user.id;
       let rider;
       try {
         rider = Rider.create({ id, userId: id, capacity });
       } catch (e) {
         // Rider may already exist
         rider = Rider.findById(id);
-        if (!rider) throw e;
+        if (!rider) {
+          continue;
+        }
       }
       // Place rider near the given location
-      const offsetLat = lat + (Math.random() - 0.5) * 0.05;
-      const offsetLng = lng + (Math.random() - 0.5) * 0.05;
-      require('../services/location').updateRiderLocation(id, offsetLat, offsetLng);
+      try {
+        const offsetLat = lat + (Math.random() - 0.5) * 0.05;
+        const offsetLng = lng + (Math.random() - 0.5) * 0.05;
+        require('../services/location').updateRiderLocation(id, offsetLat, offsetLng);
+      } catch (e) {
+        // Location update failed, continue without it
+      }
       createdRiders.push({ id, token: `rider_token_${id}`, capacity: rider.capacity });
     }
 
