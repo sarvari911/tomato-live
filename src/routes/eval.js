@@ -30,7 +30,14 @@ router.post('/actors', (req, res) => {
     for (let i = 0; i < nRiders; i++) {
       const id = `rider_${uuidv4().substring(0, 8)}`;
       const email = `rider${i}@test.com`;
-      const user = User.create({ id, email, password: 'password', role: 'rider' });
+      let user;
+      try {
+        user = User.create({ id, email, password: 'password', role: 'rider' });
+      } catch (e) {
+        // User may already exist - find by email
+        user = User.findByEmail(email);
+        if (!user) throw e;
+      }
       const rider = Rider.create({ id, userId: id, capacity });
       // Place rider near the given location
       const offsetLat = lat + (Math.random() - 0.5) * 0.05;
@@ -43,7 +50,11 @@ router.post('/actors', (req, res) => {
     for (let i = 0; i < nRestaurants; i++) {
       const id = `rest_${uuidv4().substring(0, 8)}`;
       const email = `rest${i}@test.com`;
-      const user = User.create({ id, email, password: 'password', role: 'restaurant' });
+      try {
+        User.create({ id, email, password: 'password', role: 'restaurant' });
+      } catch (e) {
+        // User may already exist
+      }
       createdRestaurants.push({ id, token: `rest_token_${id}` });
     }
 
@@ -51,7 +62,11 @@ router.post('/actors', (req, res) => {
     for (let i = 0; i < nCustomers; i++) {
       const id = `cust_${uuidv4().substring(0, 8)}`;
       const email = `cust${i}@test.com`;
-      const user = User.create({ id, email, password: 'password', role: 'customer' });
+      try {
+        User.create({ id, email, password: 'password', role: 'customer' });
+      } catch (e) {
+        // User may already exist
+      }
       createdCustomers.push({ id, token: `cust_token_${id}` });
     }
 
