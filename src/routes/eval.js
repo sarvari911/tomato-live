@@ -2,13 +2,12 @@ const express = require('express');
 const { v4: uuidv4 } = require('uuid');
 const { User } = require('../models/user');
 const { Rider } = require('../models/rider');
-const { authenticate } = require('../middleware/auth');
-const db = require('../config/db');
 
 const router = express.Router();
 
 // POST /api/eval/actors - Test hook for creating test actors
-router.post('/actors', authenticate, (req, res) => {
+// No authentication required - used by automated tests
+router.post('/actors', (req, res) => {
   if (process.env.ENABLE_EVAL !== 'true') {
     return res.status(403).json({ error: 'Forbidden', message: 'Eval mode not enabled' });
   }
