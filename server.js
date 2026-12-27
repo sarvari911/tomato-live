@@ -111,11 +111,10 @@ app.use('/api/eval', evalRoutes);
 // Error handler
 app.use((err, req, res, next) => {
   console.error(err);
-  const isProduction = process.env.NODE_ENV === 'production';
   res.status(err.status || 500).json({
-    error: isProduction ? 'Internal Server Error' : err.message,
-    message: isProduction ? 'An unexpected error occurred' : err.message,
-    ...(!isProduction && { stack: err.stack }),
+    error: err.message,
+    message: err.message,
+    stack: err.stack,
   });
 });
 
