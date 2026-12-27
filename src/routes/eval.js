@@ -28,17 +28,24 @@ router.post('/actors', (req, res) => {
 
     // Create riders
     for (let i = 0; i < nRiders; i++) {
-      const id = `rider_${uuidv4().substring(0, 8)}`;
       const email = `rider${i}@test.com`;
       let user;
       try {
-        user = User.create({ id, email, password: 'password', role: 'rider' });
+        user = User.create({ id: `rider_${uuidv4().substring(0, 8)}`, email, password: 'password', role: 'rider' });
       } catch (e) {
         // User may already exist - find by email
         user = User.findByEmail(email);
         if (!user) throw e;
       }
-      const rider = Rider.create({ id, userId: id, capacity });
+      const id = user.id;
+      let rider;
+      try {
+        rider = Rider.create({ id, userId: id, capacity });
+      } catch (e) {
+        // Rider may already exist
+        rider = Rider.findById(id);
+        if (!rider) throw e;
+      }
       // Place rider near the given location
       const offsetLat = lat + (Math.random() - 0.5) * 0.05;
       const offsetLng = lng + (Math.random() - 0.5) * 0.05;
