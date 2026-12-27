@@ -2,6 +2,7 @@ const express = require('express');
 const { v4: uuidv4 } = require('uuid');
 const { User } = require('../models/user');
 const { Rider } = require('../models/rider');
+const { getDb } = require('../config/db');
 
 const router = express.Router();
 
@@ -64,11 +65,26 @@ router.post('/actors', (req, res) => {
     }
 
     // Create restaurants
+    const db = getDb();
     for (let i = 0; i < nRestaurants; i++) {
       const id = `rest_${uuidv4().substring(0, 8)}`;
       const email = `rest${i}@test.com`;
       try {
         User.create({ id, email, password: 'password', role: 'restaurant' });
+        // Create restaurant profile (referenced by orders)
+        const restStmt = db.prepare(
+          `INSERT INTO restaurants (id, user_id, name, address, lat, lng) VALUES (?, ?, ?, ?, ?, ?)`
+        );
+        restStmt.bind(
+          id,
+          id,
+          `Restaurant ${i}`,
+          `${100 + i} Main St`,
+          lat + (Math.random() - 0.5) * 0.1,
+          lng + (Math.random() - 0.5) * 0.1
+        );
+        restStmt.step();
+        restStmt.free();
       } catch (e) {
         // User may already exist
       }
